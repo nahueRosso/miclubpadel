@@ -1,0 +1,5 @@
+# Variables de entorno (¡passwords, secrets!)
+/api
+/web
+/admin
+/superadmin
