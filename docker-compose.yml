@@ -8,10 +8,12 @@ services:
       resources:
         limits:
           memory: 512M
+    # Las credenciales viven en un archivo .env en la raíz del proyecto
+    # (junto a este docker-compose.yml). NUNCA commitear ese .env.
     environment:
-      POSTGRES_USER: paddle_user
-      POSTGRES_PASSWORD: paddle_pass
-      POSTGRES_DB: paddle_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
       TZ: America/Argentina/Buenos_Aires
     volumes:
       - paddle_pgdata:/var/lib/postgresql/data

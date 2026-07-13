@@ -1,6 +1,14 @@
 # 🖥️ VPS Setup — miclubpadel
 
-Guía completa para levantar el servidor desde cero en Ubuntu 25.04 (OVH).
+Guía completa para levantar el servidor desde cero en Ubuntu (OVH).
+
+> ⚠️ **Este repositorio es público.** Nunca escribas acá la IP real del servidor,
+> el puerto SSH real, usuarios ni contraseñas. Usá los placeholders
+> (`<IP_DEL_VPS>`, `<PUERTO_SSH>`, `<USUARIO>`) y guardá los valores reales en un
+> gestor de contraseñas o en tu `~/.ssh/config` local.
+
+> 💡 Preferí una versión **LTS** de Ubuntu (ej. 24.04 / 26.04): las versiones
+> intermedias (como 25.04) dejan de recibir parches de seguridad a los 9 meses.
 
 ---
 
@@ -8,11 +16,33 @@ Guía completa para levantar el servidor desde cero en Ubuntu 25.04 (OVH).
 
 ```bash
 # Limpiar el known_hosts si el servidor cambió
-ssh-keygen -R 192.99.166.20
+ssh-keygen -R <IP_DEL_VPS>
 
-# Primera conexión (aceptar fingerprint y poner contraseña)
-ssh ubuntu@192.99.166.20
+# Primera conexión (aceptar fingerprint)
+ssh <USUARIO>@<IP_DEL_VPS>
 ```
+
+### Configurar acceso por clave SSH (obligatorio)
+
+```bash
+# En tu máquina local: generar clave si no tenés una
+ssh-keygen -t ed25519
+
+# Copiar la clave pública al servidor
+ssh-copy-id <USUARIO>@<IP_DEL_VPS>
+```
+
+Después, deshabilitar el login por contraseña y el login de root:
+
+```bash
+sudo nano /etc/ssh/sshd_config
+# PasswordAuthentication no
+# PermitRootLogin no
+
+sudo systemctl restart ssh
+```
+
+> ⚠️ Verificá que podés entrar con tu clave **antes** de cerrar la sesión actual.
 
 ---
 
@@ -20,7 +50,13 @@ ssh ubuntu@192.99.166.20
 
 ```bash
 sudo apt update && sudo apt upgrade -y
-sudo apt install -y curl git ufw fail2ban
+sudo apt install -y curl git ufw fail2ban unattended-upgrades
+```
+
+Activar actualizaciones de seguridad automáticas:
+
+```bash
+sudo dpkg-reconfigure -plow unattended-upgrades
 ```
 
 ---
@@ -31,10 +67,10 @@ Editar el archivo de configuración SSH:
 
 ```bash
 sudo nano /etc/ssh/sshd_config
-# Cambiar: #Port 22  →  Port 22345
+# Cambiar: #Port 22  →  Port <PUERTO_SSH>
 
 sudo nano /lib/systemd/system/ssh.socket
-# Cambiar: ListenStream=22  →  ListenStream=22345
+# Cambiar: ListenStream=22  →  ListenStream=<PUERTO_SSH>
 ```
 
 Aplicar cambios:
@@ -45,15 +81,17 @@ sudo systemctl restart ssh.socket
 sudo systemctl restart ssh
 
 # Verificar que el puerto está activo
-sudo ss -tulpn | grep 22345
+sudo ss -tulpn | grep <PUERTO_SSH>
 # Debe mostrar una línea con LISTEN
 ```
 
 A partir de ahora conectarse con:
 
 ```bash
-ssh ubuntu@192.99.166.20 -p 22345
+ssh <USUARIO>@<IP_DEL_VPS> -p <PUERTO_SSH>
 ```
+
+> El puerto real conviene guardarlo en tu `~/.ssh/config` local, no en este repo.
 
 ---
 
@@ -65,13 +103,20 @@ sudo ufw default deny incoming
 sudo ufw default allow outgoing
 
 # Puertos necesarios
-sudo ufw allow 80/tcp      # HTTP
-sudo ufw allow 443/tcp     # HTTPS
-sudo ufw allow 22345/tcp   # SSH personalizado
+sudo ufw allow 80/tcp             # HTTP
+sudo ufw allow 443/tcp            # HTTPS
+sudo ufw allow <PUERTO_SSH>/tcp   # SSH personalizado
 
 # Activar
 sudo ufw enable
 ```
+
+> ⚠️ **Docker ignora UFW.** Cualquier puerto publicado con `ports:` en
+> `docker-compose.yml` queda abierto a internet aunque UFW lo bloquee, porque
+> Docker escribe sus propias reglas de iptables. Por eso en este proyecto solo
+> nginx publica puertos (80/443); Postgres y las apps quedan únicamente en la
+> red interna de Docker. Nunca agregues `ports: "5432:5432"` al servicio de
+> Postgres.
 
 ---
 
@@ -150,9 +195,26 @@ sudo nano api/.env
 sudo nano web/.env
 sudo nano admin/.env
 sudo nano superadmin/.env
+
+# Crear el .env de la raíz (lo lee docker-compose para Postgres)
+sudo nano .env
 ```
 
-> ⚠️ **Nunca subas los archivos `.env` al repositorio.** Contienen contraseñas y secrets sensibles.
+Contenido del `.env` de la raíz:
+
+```env
+POSTGRES_USER=<usuario_db>
+POSTGRES_PASSWORD=<contraseña_larga_y_aleatoria>
+POSTGRES_DB=<nombre_db>
+```
+
+Generar una contraseña fuerte:
+
+```bash
+openssl rand -base64 32
+```
+
+> ⚠️ **Nunca subas los archivos `.env` al repositorio.** Contienen contraseñas y secrets sensibles. Las credenciales de la base de datos tampoco van hardcodeadas en `docker-compose.yml`.
 
 Levantar los contenedores:
 
