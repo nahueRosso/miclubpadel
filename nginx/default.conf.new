@@ -1,0 +1,159 @@
+upstream api_upstream {
+    server api:5000;
+}
+
+upstream admin_upstream {
+    server admin:3000;
+}
+
+upstream superadmin_upstream {
+    server superadmin:3000;
+}
+
+upstream web_upstream {
+    server web:3000;
+}
+
+upstream rirapp_api_upstream {
+    server host.docker.internal:4000;
+}
+
+upstream rirapp_web_upstream {
+    server host.docker.internal:4001;
+}
+
+server {
+    listen 80;
+    server_name api.miclubpadel.com admin.miclubpadel.com superadmin.miclubpadel.com miclubpadel.com www.miclubpadel.com;
+
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name api.miclubpadel.com;
+
+    ssl_certificate /etc/letsencrypt/live/api.miclubpadel.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/api.miclubpadel.com/privkey.pem;
+
+    client_max_body_size 10m;
+
+    location / {
+        proxy_pass http://api_upstream;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /socket.io/ {
+        proxy_pass http://api_upstream;
+        proxy_http_version 1.1;
+
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name admin.miclubpadel.com;
+
+    ssl_certificate /etc/letsencrypt/live/api.miclubpadel.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/api.miclubpadel.com/privkey.pem;
+
+    location / {
+        proxy_pass http://admin_upstream;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name superadmin.miclubpadel.com;
+
+    ssl_certificate /etc/letsencrypt/live/api.miclubpadel.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/api.miclubpadel.com/privkey.pem;
+
+    location / {
+        proxy_pass http://superadmin_upstream;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name miclubpadel.com www.miclubpadel.com;
+
+    ssl_certificate /etc/letsencrypt/live/api.miclubpadel.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/api.miclubpadel.com/privkey.pem;
+
+    location / {
+        proxy_pass http://web_upstream;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+server {
+    listen 80;
+    server_name api.rirapp.com rirapp.com www.rirapp.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name api.rirapp.com;
+
+    client_max_body_size 100m;
+
+    ssl_certificate /etc/letsencrypt/live/rirapp.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/rirapp.com/privkey.pem;
+
+    location / {
+        proxy_pass http://rirapp_api_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name rirapp.com www.rirapp.com;
+
+    client_max_body_size 100m;
+
+    ssl_certificate /etc/letsencrypt/live/rirapp.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/rirapp.com/privkey.pem;
+
+    location / {
+        proxy_pass http://rirapp_web_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
