@@ -18,6 +18,23 @@ services:
     networks:
       - paddle_network
 
+  # Estado del chatbot de WhatsApp (sesiones, dedupe) y cola de webhooks.
+  redis:
+    image: redis:7-alpine
+    container_name: paddle_redis
+    restart: unless-stopped
+    # AOF: los webhooks encolados sobreviven a un reinicio del contenedor.
+    # noeviction: BullMQ lo exige para no perder jobs bajo presión de memoria.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "96mb", "--maxmemory-policy", "noeviction"]
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    volumes:
+      - paddle_redisdata:/data
+    networks:
+      - paddle_network
+
   api:
     build: ./api
     container_name: miapp-api
@@ -31,10 +48,14 @@ services:
       - ./api/.env
     environment:
       TZ: America/Argentina/Buenos_Aires
+      REDIS_URL: redis://redis:6379
+      # Únicas cuentas que ven el club demo "Fuerte al medio" (revisores de tiendas).
+      DEMO_REVIEW_ALLOWED_EMAILS: miclubpadel.review@gmail.com,ananya.reddy1414@gmail.com,ahmadiaisha545@gmail.com,safisafna14@gmail.com,clydelarson.75409@gmail.com
     volumes:
       - /var/log/nestapp:/var/log/nestapp
     depends_on:
       - postgres
+      - redis
     networks:
       - paddle_network
 
@@ -79,7 +100,12 @@ services:
       - paddle_network
 
   web:
-    build: ./web
+    build:
+      context: ./web
+      args:
+        # Client ID público de Google (el mismo GOOGLE_CLIENT_ID de web/.env):
+        # lo necesita el navegador para el popup de "Ingresar".
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: 180910193024-krfd63lvggteoq4jruua2inlepj43o2h.apps.googleusercontent.com
     container_name: miapp-web
     restart: always
     read_only: true
@@ -134,6 +160,7 @@ services:
 
 volumes:
   paddle_pgdata:
+  paddle_redisdata:
 
 networks:
   paddle_network:
